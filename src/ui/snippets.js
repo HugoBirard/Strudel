@@ -37,7 +37,24 @@ export function initSnippets({ container, onInsert }) {
       if (raw === null) {
         return DEFAULT_STARTER_SNIPPETS;
       }
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return DEFAULT_STARTER_SNIPPETS;
+      }
+      return parsed
+        .filter(
+          (item) =>
+            item &&
+            typeof item === 'object' &&
+            (typeof item.id === 'string' || (typeof item.id === 'number' && Number.isFinite(item.id))) &&
+            String(item.id).trim().length > 0 &&
+            typeof item.code === 'string'
+        )
+        .map((item) => ({
+          id: item.id,
+          title: typeof item.title === 'string' ? item.title.slice(0, 200) : 'Snippet sans titre',
+          code: item.code.slice(0, 100000)
+        }));
     } catch (e) {
       console.warn('Erreur lecture snippets:', e);
       return DEFAULT_STARTER_SNIPPETS;
@@ -71,13 +88,14 @@ export function initSnippets({ container, onInsert }) {
     }
 
     snippets.forEach(snippet => {
+      const safeId = escapeHtml(snippet.id);
       const card = document.createElement('div');
       card.className = 'user-snippet-card';
       card.innerHTML = `
         <div class="snippet-card-top">
           <span class="snippet-card-title">${escapeHtml(snippet.title || 'Snippet sans titre')}</span>
           <div class="snippet-card-actions">
-            <button class="btn-snippet-icon delete" title="Supprimer ce snippet" data-action="delete" data-id="${snippet.id}">
+            <button class="btn-snippet-icon delete" title="Supprimer ce snippet" data-action="delete" data-id="${safeId}">
               <svg class="svg-icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -85,8 +103,8 @@ export function initSnippets({ container, onInsert }) {
             </button>
           </div>
         </div>
-        <div class="snippet-card-preview" title="Cliquer pour insérer exactement au curseur" data-action="insert" data-id="${snippet.id}">${escapeHtml(snippet.code)}</div>
-        <button class="btn-insert-snippet" data-action="insert" data-id="${snippet.id}">
+        <div class="snippet-card-preview" title="Cliquer pour insérer exactement au curseur" data-action="insert" data-id="${safeId}">${escapeHtml(snippet.code)}</div>
+        <button class="btn-insert-snippet" data-action="insert" data-id="${safeId}">
           <svg class="svg-icon" viewBox="0 0 24 24" style="width: 12px; height: 12px;">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -168,7 +186,10 @@ export function initSnippets({ container, onInsert }) {
 }
 
 function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
