@@ -4,14 +4,24 @@
  */
 
 const THEME_STORAGE_KEY = 'strudel_active_theme';
+const DEFAULT_THEME = 'theme-obsidian';
+const ALLOWED_THEMES = new Set([
+  'theme-obsidian',
+  'theme-cyberpunk',
+  'theme-tokyo',
+  'theme-space',
+  'theme-matrix',
+  'theme-synthwave'
+]);
 
 export function initThemes() {
   function applyTheme(themeClass) {
-    document.body.className = themeClass;
-    localStorage.setItem(THEME_STORAGE_KEY, themeClass);
+    const safeTheme = ALLOWED_THEMES.has(themeClass) ? themeClass : DEFAULT_THEME;
+    document.body.className = safeTheme;
+    localStorage.setItem(THEME_STORAGE_KEY, safeTheme);
 
     document.querySelectorAll('.theme-card').forEach(card => {
-      if (card.getAttribute('data-theme') === themeClass) {
+      if (card.getAttribute('data-theme') === safeTheme) {
         card.classList.add('active');
       } else {
         card.classList.remove('active');
@@ -20,7 +30,8 @@ export function initThemes() {
   }
 
   function loadSavedTheme() {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY) || 'theme-obsidian';
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    const saved = ALLOWED_THEMES.has(raw) ? raw : DEFAULT_THEME;
     applyTheme(saved);
   }
 

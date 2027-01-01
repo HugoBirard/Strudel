@@ -4,6 +4,7 @@
  */
 
 const SNIPPETS_STORAGE_KEY = 'strudel_user_snippets';
+const MAX_SNIPPETS = 200;
 
 const DEFAULT_STARTER_SNIPPETS = [
   {
@@ -42,6 +43,7 @@ export function initSnippets({ container, onInsert }) {
         return DEFAULT_STARTER_SNIPPETS;
       }
       return parsed
+        .slice(0, MAX_SNIPPETS)
         .filter(
           (item) =>
             item &&
@@ -63,7 +65,7 @@ export function initSnippets({ container, onInsert }) {
 
   function saveUserSnippets(snippets) {
     try {
-      localStorage.setItem(SNIPPETS_STORAGE_KEY, JSON.stringify(snippets));
+      localStorage.setItem(SNIPPETS_STORAGE_KEY, JSON.stringify((snippets || []).slice(0, MAX_SNIPPETS)));
     } catch (e) {
       console.error('Erreur sauvegarde snippets:', e);
     }
