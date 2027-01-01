@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, session, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { Readable } = require('stream');
 const { execFile } = require('child_process');
 const util = require('util');
 const execFilePromise = util.promisify(execFile);
@@ -35,6 +36,14 @@ const CSP_HEADER = [
 ].join('; ');
 
 const ALLOWED_APP_PREFIXES = ['/src/', '/assets/', '/node_modules/@strudel/'];
+const ALLOWED_APP_PREFIX_REALPATHS = new Map();
+for (const prefix of ALLOWED_APP_PREFIXES) {
+  try {
+    ALLOWED_APP_PREFIX_REALPATHS.set(prefix, fs.realpathSync(path.join(APP_ROOT, prefix.slice(1, -1))));
+  } catch {
+    // Subdirectory may not exist yet
+  }
+}
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -113,7 +122,11 @@ function resolveAppProtocolFile(rawUrl) {
     if (lst.isSymbolicLink() || !lst.isFile()) return null;
     const realTarget = fs.realpathSync(candidate);
     if (!isContainedPath(REAL_APP_ROOT, realTarget)) return null;
-    const allowedSubRoot = fs.realpathSync(path.join(APP_ROOT, matchedPrefix.slice(1, -1)));
+    let allowedSubRoot = ALLOWED_APP_PREFIX_REALPATHS.get(matchedPrefix);
+    if (!allowedSubRoot) {
+      allowedSubRoot = fs.realpathSync(path.join(APP_ROOT, matchedPrefix.slice(1, -1)));
+      ALLOWED_APP_PREFIX_REALPATHS.set(matchedPrefix, allowedSubRoot);
+    }
     if (!isContainedPath(allowedSubRoot, realTarget)) return null;
     return realTarget;
   } catch {
@@ -151,7 +164,8 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: true,
-      sandbox: true
+      sandbox: true,
+      spellcheck: false
     }
   });
 
@@ -512,17 +526,19 @@ app.whenReady().then(() => {
       });
     }
     try {
-      const data = await fs.promises.readFile(targetFile);
+      const stat = await fs.promises.stat(targetFile);
       const ext = path.extname(targetFile).toLowerCase();
       const headers = {
         'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Content-Length': String(stat.size),
         'X-Content-Type-Options': 'nosniff'
       };
       if (ext === '.html') {
         headers['Content-Security-Policy'] = CSP_HEADER;
         headers['X-Frame-Options'] = 'DENY';
       }
-      return new Response(data, { status: 200, headers });
+      const stream = Readable.toWeb(fs.createReadStream(targetFile));
+      return new Response(stream, { status: 200, headers });
     } catch {
       return new Response('Not Found', {
         status: 404,

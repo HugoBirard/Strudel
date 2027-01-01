@@ -18,6 +18,7 @@ let masterGainNode = null;
 let analyserNode = null;
 let isPlaying = false;
 let currentBpm = 128;
+let suspendTimer = null;
 
 // Macros globales
 window.macroLPF = 20000;
@@ -56,19 +57,11 @@ function setupAudioTap(analyser, filter) {
  */
 export async function initAudioEngine() {
   if (repl) {
-    if (audioContext && audioContext.state === 'suspended') {
-      try { await audioContext.resume(); } catch (_) {}
-    }
     return repl;
   }
 
-  // 1. Contexte WebAudio natif
+  // 1. Contexte WebAudio natif (sans auto-resume au boot pour éviter le réveil CPU au repos)
   audioContext = typeof getAudioContext === 'function' ? getAudioContext() : new (window.AudioContext || window.webkitAudioContext)();
-
-  // Déblocage immédiat de l'audioContext
-  if (audioContext.state === 'suspended') {
-    try { await audioContext.resume(); } catch (_) {}
-  }
 
   // 2. Filtre Master Passe-Bas (LPF)
   masterFilterNode = audioContext.createBiquadFilter();
@@ -129,9 +122,15 @@ export async function playPattern(code) {
     throw new Error('Aucun code à jouer.');
   }
 
+  // Annule toute mise en veille audio programmée après un arrêt récent
+  if (suspendTimer !== null) {
+    clearTimeout(suspendTimer);
+    suspendTimer = null;
+  }
+
   const engine = await initAudioEngine();
 
-  // Débloque l'AudioContext si suspendu (politique autoplay)
+  // Débloque l'AudioContext uniquement lors d'une lecture active
   const ctx = audioContext || (typeof getAudioContext === 'function' ? getAudioContext() : null);
   if (ctx && ctx.state === 'suspended') {
     await ctx.resume();
@@ -143,7 +142,7 @@ export async function playPattern(code) {
 }
 
 /**
- * Arrête la lecture audio
+ * Arrête la lecture audio et suspend l'AudioContext après une courte queue de réverbe
  */
 export function stopAudio() {
   if (repl) {
@@ -158,6 +157,18 @@ export function stopAudio() {
     }
   }
   isPlaying = false;
+
+  if (suspendTimer !== null) {
+    clearTimeout(suspendTimer);
+  }
+  suspendTimer = setTimeout(() => {
+    suspendTimer = null;
+    if (isPlaying) return;
+    const ctx = audioContext || (typeof getAudioContext === 'function' ? getAudioContext() : null);
+    if (ctx && ctx.state === 'running') {
+      ctx.suspend().catch(() => {});
+    }
+  }, 600);
 }
 
 /**

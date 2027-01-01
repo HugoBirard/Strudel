@@ -152,7 +152,18 @@ function initWindowResizers() {
       const startMouseY = e.screenY;
 
       let isDragging = true;
+      let rafId = null;
+      let pendingBounds = null;
       document.body.style.userSelect = 'none';
+
+      function flushBounds() {
+        rafId = null;
+        if (pendingBounds) {
+          const bounds = pendingBounds;
+          pendingBounds = null;
+          window.desktopApi.windowSetBounds(bounds);
+        }
+      }
 
       function onMouseMove(moveEvent) {
         if (!isDragging) return;
@@ -189,16 +200,24 @@ function initWindowResizers() {
           }
         }
 
-        window.desktopApi.windowSetBounds({
+        pendingBounds = {
           x: Math.round(newX),
           y: Math.round(newY),
           width: Math.round(newWidth),
           height: Math.round(newHeight)
-        });
+        };
+
+        if (rafId === null) {
+          rafId = requestAnimationFrame(flushBounds);
+        }
       }
 
       function onMouseUp() {
         isDragging = false;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          flushBounds();
+        }
         document.body.style.userSelect = '';
         window.removeEventListener('mousemove', onMouseMove);
         window.removeEventListener('mouseup', onMouseUp);
