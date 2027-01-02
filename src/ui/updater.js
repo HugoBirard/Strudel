@@ -83,15 +83,15 @@ export function initUpdater() {
         <div class="update-info-grid">
           <div class="update-info-card">
             <span class="update-info-label">Dépôt officiel</span>
-            <span class="update-info-val" style="color: #10b981;">✓ ${repoName}</span>
+            <span class="update-info-val" style="color: #10b981;">✓ ${escapeHtml(repoName)}</span>
           </div>
           <div class="update-info-card">
             <span class="update-info-label">Branche active</span>
-            <span class="update-info-val">${branch}</span>
+            <span class="update-info-val">${escapeHtml(branch)}</span>
           </div>
           <div class="update-info-card">
             <span class="update-info-label">Version / Commit</span>
-            <span class="update-info-val"><code>${commit}</code></span>
+            <span class="update-info-val"><code>${escapeHtml(commit)}</code></span>
           </div>
           <div class="update-info-card">
             <span class="update-info-label">Statut système</span>
@@ -135,12 +135,12 @@ export function initUpdater() {
           </svg>
         </div>
         <div class="update-title">Nouvelle mise à jour disponible !</div>
-        <div class="update-subtitle">Une nouvelle version est disponible sur la branche <code>${branch}</code>.</div>
+        <div class="update-subtitle">Une nouvelle version est disponible sur la branche <code>${escapeHtml(branch)}</code>.</div>
 
         <div class="update-diff-badge">
-          <span>${curVer}</span>
+          <span>${escapeHtml(curVer)}</span>
           <span>➔</span>
-          <span style="color: #4ade80;">${newVer}</span>
+          <span style="color: #4ade80;">${escapeHtml(newVer)}</span>
         </div>
 
         <div class="update-changelog-wrapper">
@@ -288,8 +288,8 @@ export function initUpdater() {
   }
 
   function escapeHtml(str) {
-    if (!str) return '';
-    return str
+    if (str === null || str === undefined) return '';
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')

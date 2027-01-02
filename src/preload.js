@@ -9,7 +9,10 @@ contextBridge.exposeInMainWorld('desktopApi', {
   windowSetBounds: (bounds) => ipcRenderer.send('window:setBounds', bounds),
   windowGetBounds: () => ipcRenderer.invoke('window:getBounds'),
   onMaximizeChange: (callback) => {
-    ipcRenderer.on('window:maximize-change', (_event, isMaximized) => callback(isMaximized));
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, isMaximized) => callback(isMaximized);
+    ipcRenderer.on('window:maximize-change', listener);
+    return () => ipcRenderer.removeListener('window:maximize-change', listener);
   },
 
   // Fichiers

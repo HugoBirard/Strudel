@@ -299,7 +299,7 @@ function initApp() {
         setEditorCode(res.content);
         document.getElementById('current-filename').textContent = res.filename;
         titlebarManager?.setTitlebarStatus(`Strudel Studio — ${res.filename}`);
-        if (getIsPlaying()) play();
+        updateStatus('Fichier chargé (cliquez sur PLAY pour évaluer)', getIsPlaying() ? 'playing' : 'stopped');
       }
     }
   };
