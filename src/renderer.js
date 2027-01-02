@@ -5,7 +5,6 @@
  */
 
 import {
-  initAudioEngine,
   playPattern,
   stopAudio,
   setMasterVolume,
@@ -29,8 +28,8 @@ import {
   focusEditor
 } from './ui/editor.js';
 
-import { initVisualizer } from './ui/visualizer.js';
-import { initMetronome } from './ui/metronome.js';
+import { initVisualizer, startVisualizer, stopVisualizer } from './ui/visualizer.js';
+import { initMetronome, startMetronome, stopMetronome } from './ui/metronome.js';
 import { initSnippets } from './ui/snippets.js';
 import { initThemes } from './ui/theme.js';
 import { initUpdater } from './ui/updater.js';
@@ -73,6 +72,9 @@ async function play() {
     updateStatus('Évaluation...', 'stopped');
     await playPattern(code);
 
+    startVisualizer();
+    startMetronome();
+
     const btnPlay = document.getElementById('btn-play');
     btnPlay.classList.add('playing');
     document.getElementById('play-text').textContent = 'ACTIF';
@@ -86,6 +88,8 @@ async function play() {
 
 function stop() {
   stopAudio();
+  stopVisualizer();
+  stopMetronome();
 
   const btnPlay = document.getElementById('btn-play');
   btnPlay.classList.remove('playing');
@@ -152,6 +156,17 @@ function initApp() {
     getAudioContext: getAudioContextInstance,
     getIsPlaying: getIsPlaying,
     getCurrentBpm: getCurrentBpm
+  });
+
+  // Pause automatique du visualisateur et du métronome quand la fenêtre est masquée/minimisée
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopVisualizer();
+      stopMetronome();
+    } else if (getIsPlaying()) {
+      startVisualizer();
+      startMetronome();
+    }
   });
 
   // 6. Initialisation de l'Updater Desktop
@@ -321,15 +336,7 @@ function initApp() {
   // 12. Barre système personnalisée (Style ToDoList)
   titlebarManager = initTitlebar();
 
-  // 13. Pré-initialisation propre du moteur Strudel au démarrage
-  setTimeout(async () => {
-    try {
-      await initAudioEngine();
-      console.log('[Strudel Studio] Moteur audio et Master Bus initialisés avec succès.');
-    } catch (e) {
-      console.warn('[Strudel Studio] Initialisation audio reportée au premier clic:', e);
-    }
-  }, 400);
+  // Le moteur audio s'initialise et réveille l'AudioContext uniquement au clic sur PLAY
 }
 
 if (document.readyState === 'loading') {
